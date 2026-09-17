@@ -1,0 +1,13 @@
+# 统一换行符：仓库里存 LF，检出时按平台自动转换
+* text=auto
+
+*.cs      text diff=csharp
+*.xaml    text
+*.csproj  text
+*.sln     text
+*.md      text
+*.ps1     text
+*.py      text
+*.mid     binary
+*.ico     binary
+*.png     binary
