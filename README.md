@@ -1,7 +1,7 @@
-# DF 口琴自动演奏器（DF Harmonica Bot）
+# DF 口琴自动演奏器（DF Harmonica Bot）v2.0
 
 把 MIDI 文件（或 MIDI 键盘）变成《三角洲行动》口琴的按键与鼠标操作，自动吹奏。
-基于 [ShawzinBot](https://github.com/ianespana/ShawzinBot)（Warframe 三弦琴版）改写成 C# / WPF，输入层重写为键盘扫描码 + 鼠标三键的 SendInput。
+v2.0 已全面重构为 **`.NET 8 + Avalonia UI 11 (Skia) + CommunityToolkit.Mvvm + DryWetMidi 8`** 分层架构：修复 24 项核心与界面缺陷，新增内置口琴簧片 DSP 音源试听、实时指法键盘、迷你钢琴卷帘时间轴、异步无阻塞日志与全套自动化测试。
 
 > **⚠️ 免责声明**
 > 本项目是非官方的个人学习/自用工具，与游戏开发商、发行商没有任何关系，也不包含任何游戏素材。
@@ -24,170 +24,124 @@
 * 修饰键是「按住生效」且可叠加：`右键 + 中键 + ,` = 高高音 #do。
 * 单音乐器：一次只响一个音（后按的音顶掉前一个）；**长按 = 延音**，点按 = 短音。
 
-> 来源：社区调研报告、[Dr-hydra/Delta-Force-Harmonica](https://github.com/Dr-hydra/Delta-Force-Harmonica)（网页端 + WPF 桌面端，独立实现）与 [ChickenD233/harmonica-auto-player](https://github.com/ChickenD233/harmonica-auto-player) 的实测说明，逐条对照见 **[docs/按键模型来源.md](docs/按键模型来源.md)**。
-> **注意**：三个独立来源都写明「**左键 = 降调、右键 = 升调**」，与部分玩家口述相反。本工具默认按来源实现；**如果你的客户端是反的，勾选界面上的「反转：左键=升八度、右键=降八度」即可**，不需要改代码。
+> 来源与逐条对照见 **[docs/按键模型来源.md](docs/按键模型来源.md)**。
+> 三个独立来源都写明「**左键 = 降调、右键 = 升调**」。如果你的客户端是反的，勾选界面上的「反转鼠标：左键=升八度、右键=降八度」即可。
 
 ---
 
-## 二、快速开始
+## 二、v2.0 核心优化与主要改进
 
-1. **以管理员身份**运行（游戏以管理员运行时，Windows 会拦截非提升进程的模拟按键）。第一次打开会有 **UAC 提示**；exe 未签名，可能还会弹 **SmartScreen「未知发布者」**（选「更多信息 → 仍要运行」）；个别杀软会因为「模拟键盘输入」而误报，加白名单即可：
+### 引擎与架构升级
+* **GUI 引擎迁移**：告别旧版 `.NET Framework 4.7.2 + WPF + Caliburn.Micro + MaterialDesignThemes + Costura.Fody`，升级至 **`.NET 8 + Avalonia UI 11.3 (Skia)`** + **`{CompiledBinding}` 零反射绑定** + **`CommunityToolkit.Mvvm` 源码生成**，空闲 CPU 接近 0%，不抢游戏资源。
+* **原生单文件发布**：采用 .NET 8 官方 `PublishSingleFile`，淘汰 Fody IL 织入。
+* **分层可测架构**：拆分为 `Core`（跨平台乐理/排程/DSP/CLI）、`Platform.Windows`（原生 SendInput/FocusGuard/Hotkey/waveOut/MIDI）、`App`（Avalonia 双栏 Studio 界面）、`Tests`（xUnit + Avalonia Headless UI 测试）。
+* **零分配核心优化**：38 半音候选表与修饰键按钮数组全静态预计算（O(1)）；指法 DP 使用紧凑一维数组与栈缓冲，彻底消除中间堆分配。
 
-   ```
-   DFHarmonicaBot\bin\Release\DFHarmonicaBot.exe
-   ```
+### 关键 Bug 修复
+* **修复暂停/失焦/Seek 后修饰键丢失（跑八度/漏半音）**：恢复播放或拖动进度后自动对齐目标鼠标修饰键并等待 `LeadMs` 提前量。
+* **修复修饰键切换同刻冲突**：`KeyUp → MouseUp → MouseDown → KeyDown` 4 种切换均严格满足物理 `GapMs`/`LeadMs` 间距；修复首音无前驱却被虚假推迟的问题。
+* **修复播放时间轴累积漂移 & 定时器泄露**：改用单调锚点时钟 + 自适应休眠 + 最后 1.5ms `SpinWait`；`timeBeginPeriod(1)` / `timeEndPeriod(1)` 严格引用计数配对。
+* **修复默认 `FoldOctaves=true` 时「自动移调」恒返回 0**：改为优先最小化折叠前超音域音数（保留 `--best-reference` 与黄金样本 100% 一致）。
+* **修复实时 MIDI 安全性与连奏**：实时演奏严格受 `FocusGuard` 保护；完整支持 `NoteOn(vel=0)` 与 Last-Note-Priority 连奏栈。
+* **修复试听残音与时间单位错乱**：内置低延迟 **口琴簧片 DSP 合成器（44.1kHz waveOut）** 作为默认试听后端；系统 MIDI 合成器后端重构为线程安全并仅补发真实活跃音 `NoteOff`；进度条单位与速度倍率完全对齐且支持 `>= 60` 分钟不回绕。
+* **修复 Win32 前台检测与急停响应**：改用 `(HWND, PID)` 短 TTL 缓存 + `QueryFullProcessImageNameW`（永不缓存失败空串）；`ReleaseAll` 单次批量 `SendInput` 原子释放；F7 紧急停止在独立消息线程直连执行，零 UI 延迟。
+* **修复界面与配置缺陷**：推荐音轨真正显示 `★`、过滤 Format 0 混合音轨的 Ch.9 鼓组、手改毫秒参数即时切换档位为「自定义」、`NaN`/`Infinity` 安全夹紧、原子保存 `settings.ini`、2MB 自动轮转异步日志、修复 Debug/Release 清单配置并升级 `PerMonitorV2` 高 DPI。
 
-   （`bin\Debug` 版本用 `app.dev.manifest`，**不需要管理员**，只用于自测；正式演奏请用 Release。）
-
-2. 点「打开文件…」选 MIDI（也支持把 `.mid` 直接作为参数传给 exe）。
-3. 在「音轨」里勾选要吹的轨：**★ 是自动推荐的主旋律轨**（音符最多的非打击乐轨），默认已勾选。
-4. 按你的需要在「音高与音域」里调 **中音 do 音高**（默认 `60 = C4`）和 **整体移调**。
-5. 建议先点 **「试听」** 听一遍：它放的是**实际会按出去的那条旋律**（和弦归并 / 移调 / 八度折叠 / 掐断之后），只出声、**不发送任何按键**；音准不对就先调「中音 do 音高 / 整体移调」再听。
-6. 点「播放」→ 默认 3 秒倒计时 → 切到游戏、开出口琴，开始自动吹奏。
-7. 出问题就按 **F7**（停止并松开所有按键）。
-
----
-
-## 三、设置项说明
-
-| 设置 | 默认 | 说明 |
-|---|---|---|
-| 中音 do 音高 | 60 | 口琴「中音 1」对应的 MIDI 音高。游戏内绝对音高未公开，**不对就把整首曲子移调**（或改这里）。 |
-| 整体移调 | 0 | 半音。例如 `-2` = 整体降一个全音。 |
-| 和弦处理 | 最高音 | 口琴是单音乐器，同一时刻只能出一个音。四个模式：**最高音**（≈主旋律，默认）／**最低音**（≈低音线）／**中间音**（按音高排序取中位数：3 个音取中间那个，4 个音取靠上的那个，2 个音取高的那个）／**全部顺延**（依次排开都吹出来）。 |
-| 和弦窗口 | 45 ms | 起音相差多少毫秒以内算「同一时刻」。默认 45（与参考实现一致）；极快的旋律跑动可调小到 15~25，避免把跑动误判成和弦。 |
-| 自动移调 | — | 按一下自动挑移调值：**先把音域外的音消掉，再尽量少移调**，最后才挑好按的指法（能不动就不动）。 |
-| 速度 | 1.0x | **滑条**调速度：0.25x ~ 2.50x，按 0.05 步进（方向键可微调），右侧实时显示当前倍率。**播放中/试听中都能直接拖**：按当前位置用新速度重排接着走，不会从头开始。按键的物理毫秒下限不随速度压缩。 |
-| 超出音域的音按八度折叠 | 开 | 超出「低音 do ~ 高高音 #do」的音自动上下折八度；关闭则直接丢弃（界面上有统计）。 |
-| 输入兼容 | 标准 | 一键设定下面三个数值的档位：**稳健**（70/70/80，30fps 或卡顿机器）／**标准**（40/40/45，60fps 推荐）／**极限**（20/18/22，高帧率跟快歌）。手改数值会显示为「自定义」。档位取值与 Dr-hydra 项目的 `TIMING_TIERS` 一致。 |
-| 修饰键提前 | 40 ms | 鼠标键要比音位键**早**按多少毫秒。游戏按帧采样，太小会漏音。允许 0~200。 |
-| 最短按住 | 45 ms | 每个音至少按住多久。太短游戏读不到。**允许 5~1000**（想跟快歌可以往下调）。 |
-| 事件间隔 | 40 ms | 相邻按键事件之间的最小间隔（同键重触发尤其需要）。允许 5~200。 |
-| 开头倒计时 | 3 s | 点播放后等几秒再开始，方便切回游戏。 |
-| 试听 | — | 用系统自带 MIDI 合成器（GM #23 口琴音色）播放**实际会按出去的旋律**：只出声，不发送按键，也不检查前台。试听中进度条/时间/当前音实时更新，点「停止试听」结束；点「播放」会自动先停试听。**听不到声音**时先跑 `DFHarmonicaBot.exe --previewtest`：它打印设备名与每一条实际发出的 MIDI 事件，并提示检查 Windows 音量合成器里 “Microsoft GS Wavetable Synth / SWMIDI” 的音量。 |
-| 鼠标按键方向 | 不反转 | 见上文「注意」。 |
-| 前台保护 | 开 | **只在游戏窗口处于前台时发送按键**（进程名含 `DeltaForceClient` 即视为游戏）。切出去后会**冻结进度、松开按键、不发送任何输入**，状态显示「等待游戏窗口…」，**切回游戏自动接着吹**；不想继续就点「暂停」。 |
-| MIDI 输入设备 | 不使用 | 接 MIDI 键盘/打击垫实时吹（映射规则同上，超音域自动折八度）。 |
-
-数值输入框的通用行为：点进去**自动全选**（直接打字即替换，不会把 22 打成 2230）；只接受数字与正负号，中文输入法的全角数字（１２３）会自动转成半角；填的值**超出范围时就近收进范围**，并在日志里写明原因（例如「最短按住 允许范围 5~1000 ms，填的 3 已按 5 生效」）——以前是静默改回默认值，看起来就像「这个框填不进去」。
+### 新功能
+* **Skia 实时口琴键盘**：同步高亮 `Z..M ,` 音位键与鼠标三键，支持锁定修饰态与鼠标点击单音试吹。
+* **Skia 迷你钢琴卷帘时间轴**：直观显示排程后的音符轮廓与播放指针，支持点击跳转。
+* **双试听后端切换**：默认内置口琴簧片 DSP 音源（解决系统 GS 软波表无声/高延迟问题），可切换系统 MIDI 合成器。
+* **可自定义全局热键**：独立展示每项热键注册状态，支持运行中修改重绑。
+* **拖放与最近文件 / 深浅主题切换 / 导出试听 MIDI / 快捷速度按钮**。
 
 ---
 
-## 四、使用注意（踩坑清单）
+## 三、快速开始
 
-1. 游戏用 **窗口化 / 无边框窗口化**；**全屏独占收不到模拟按键**。
-2. 开始播放前点一下游戏画面，确保游戏在前台（默认开了前台保护）。
-3. **输入法切英文**，中文输入法会截走按键。
-4. 演奏时**别按 WASD 走位**：键盘矩阵（Ghosting）会吞掉部分音位键，这是键盘硬件限制，软件无法修复（全键无冲键盘除外）。
-5. 游戏和本工具**权限要一致**（都管理员）。本工具 Release 版已内置要求管理员。
-6. 卡音 / 失控：**狂按 F7**（停止并松开所有按键），或点界面「停止」。
-7. **暂停与继续**：点「暂停」（或按 F6）= 停住且不再发送按键；点「继续」= 恢复。若点「继续」时人还在工具窗口里，会先进入「等待游戏窗口…」，**切回游戏就自动接着吹** —— 不会把按键发给其它窗口，也不需要用倒计时抢时间。
-8. 在线对局使用自动输入可能违反游戏协议，**风险自担**；建议只在练习、自定义房间、单机场景使用。
+1. **以管理员身份**运行 Release 版（游戏以管理员运行时，Windows UIPI 会拦截非提升进程的模拟按键）：
+   * Release 版内置 `app.manifest`（`requireAdministrator` + `PerMonitorV2`）。
+   * Debug 版内置 `app.dev.manifest`（`asInvoker`），仅用于开发/自测。
+2. 点「打开 MIDI…」或直接把 `.mid/.midi/.kar/.rmi` 拖进窗口。
+3. 在「音轨」列表勾选要吹的轨：**★ 是自动推荐的主旋律轨**；默认勾选「过滤 Ch.9 鼓组」。
+4. 建议先点 **「试听」** 用内置口琴音源听一遍实际会按出去的旋律（只出声，不发送按键）。
+5. 点「播放」→ 切到游戏、开出口琴，自动吹奏。
+6. 紧急停止：**F7**（零延迟停止并批量松开全部按键）。
 
 ---
 
-## 五、自测（不依赖游戏）
+## 四、命令行自测与黄金样本校验
 
-* **样本文件**：`docs/示例-音阶与半音.mid`（C 大调音阶 + MIDI 48~75 半音全扫）——第一次进游戏时用它核对音准与左右键方向最省事。
-* **界面内**：勾选「键位自测」，直接按键/鼠标，面板会实时显示「这组按键在游戏里会发出哪个音」。用来验证映射和你机器的键位。
-* **与参考实现逐音比对**（推荐，能验证整条乐理链路）：
-  ```
-  python tools/verify-fixtures.py          # 拉取 Dr-hydra 项目的 5 份黄金样本并逐音对比
-  ```
-* **试听**（界面「试听」按钮）：不需要游戏，也不需要管理员，先听一遍最省事。
-* **命令行**（Debug 版即可，不需要管理员）：
-
-```
-DFHarmonicaBot.exe --keys                                   # 打印 38 个半音的完整键位表
-DFHarmonicaBot.exe --selftest                               # 59 项映射/指法/排程断言
-DFHarmonicaBot.exe --dryrun <file.mid> [--csv 导出.csv]      # 不发送按键，只输出事件表与统计
-DFHarmonicaBot.exe --loopback                               # 真实发送按键并读回校验（会真的按键/点鼠标）
-                                                            #   ★ 请勿在游戏前台时跑：此时低权限进程注入的按键
-                                                            #     不会生效，程序会说明原因并以退出码 2 结束（不算失败）
-DFHarmonicaBot.exe --mapnotes <音符表.csv> --csv 结果.csv --best  # 音符表 → 按键表（含自动移调）
-DFHarmonicaBot.exe --previewtest                            # 试听设备自测：真的出声，并打印发出去的 MIDI 事件
-DFHarmonicaBot.exe --previewfile <曲.mid> --midi 试听.mid    # 导出「试听会发出的那段 MIDI」核对时刻
+```bash
+dotnet run --project src/DFHarmonicaBot.App -c Release -- --keys
+dotnet run --project src/DFHarmonicaBot.App -c Release -- --selftest
+dotnet run --project src/DFHarmonicaBot.App -c Release -- --dryrun docs/示例-音阶与半音.mid
+dotnet run --project src/DFHarmonicaBot.App -c Release -- --mapnotes <notes.csv> --csv result.csv --fold --best
+dotnet run --project src/DFHarmonicaBot.App -c Release -- --previewfile docs/示例-音阶与半音.mid
+# 以下仅 Windows：
+DFHarmonicaBot.exe --loopback      # 真实 SendInput 注入并读回校验（请勿在游戏前台运行）
+DFHarmonicaBot.exe --previewtest   # 系统 MIDI 合成器自测
 ```
 
-`--dryrun` 的 CSV 是逐事件的按键时刻表（含音高、按键、鼠标状态），可以拿去人工核对或做成宏。
+与 Dr-hydra/Delta-Force-Harmonica 5 份黄金样本（512 输入音 / 423 可演奏音）逐音交叉验证：
 
----
-
-## 六、已知限制
-
-* **单音**：和弦只保留一个音（可选最高音 / 最低音 / 中间音 / 全部顺延）；这是口琴本身的限制。
-* **密集曲目的顺延**：最短按住 + 事件间隔是物理下限（「标准」档 45+40 = 85 ms/音 ≈ 12 音/秒；「极限」档 22+18 = 40 ms/音 ≈ 25 音/秒）。比这更密的段落会被顺延，界面统计里会写明「因抢占顺延」多少——换「极限」档或调小这三个值可以更密，但太短游戏会漏音。
-* 游戏内绝对音高未知：默认 `中音 do = C4`，不对就整体移调。
-* 不支持「滑音/颤音/和弦」——游戏侧没有这些机制（调研结论）。
-
----
-
-## 七、本机验证记录（2026-09，Windows 11 / .NET 4.7.2）
-
-| 项目 | 结果 |
-|---|---|
-| 映射自测（38 半音全覆盖、修饰键优先级、唱名） | 自测共 **59 项断言全部通过** |
-| 指法动态规划 | 5 组序列上与**穷举最优**代价逐位相同；同音异键时优先选不按修饰键的按法 |
-| **与独立实现逐音交叉验证** | 拉取 Dr-hydra/Delta-Force-Harmonica 的 5 份黄金样本（scale / chords / modifiers / random / tempo-map，共 512 个输入音、423 个可演奏音），**音高、按键、八度修饰、半音修饰、指法代价、修饰键切换次数、参考口径最佳移调全部逐音一致**；随时可用 `python tools/verify-fixtures.py` 复跑 |
-| 和弦/单音收敛 | 45ms 内算和弦只留最高音、同音高取更长者，与参考实现同规则 |
-| 自动移调 | 高音区曲目自动下移、低音区自动上移、本来合适的曲目保持不动 |
-| 暂停 / 继续 / 前台保护 | 前台保护改为「冻结 + 切回自动继续」；等待期间点暂停优先、点继续回到等待；等待期间不发送任何按键、时间轴不推进 |
-| 和弦四模式 | 最高音 / 最低音 / **中间音** / 全部顺延；实测同一首曲子（Merry Christmas Mr. Lawrence）：最高音与中间音有 97 处不同、与最低音有 269 处不同 |
-| 试听 | 音高/时值与排程逐音一致（含折叠 88→76、移调 60→63、短音撑到最短按住）；界面实测：播放中进度推进、当前音实时显示、**全程 0 按键**发出 |
-| 速度滑条 | 实测 1.0x→曲长 16.9s、1.35x→12.5s、0.5x→33.8s、2.5x→6.8s（时间轴按 1/速度 精确重排）；试听中改速度不中断试听，位置换算往返一致（2.0x 时歌曲 2500ms ↔ 排程 1250ms） |
-| 试听停止不留残音 | DryWetMidi 的 `InterruptNotesOnStop` 默认是 false（停止时不给正在响的音补 NoteOff，会一直延音）；已显式打开，并额外补发 NoteOff + All Sound Off/All Notes Off 兜底。回归测试用一个「录制型输出设备」接住 MIDI 事件，逐条回放检查停止后无音仍处于按下状态——把修复关掉时该测试会复现「仍按下的音：64」 |
-| 设置持久化 | 修复「启动时下拉框回写把和弦模式重置成最高音」的问题（现可正确保留最低音 / 中间音 / 顺延） |
-| 数值输入 | 修复「最短按住填不进值」：越界不再静默弹回默认值（改为就近取边界 + 回显 + 日志说明）；点进输入框自动全选（不会把 22 打成 2230）；只接受数字与正负号，中文输入法的全角数字自动转半角；范围：中音do 0~127、移调 ±48、和弦窗口 1~200、提前 0~200、最短按住 5~1000、间隔 5~200、倒计时 0~30 |
-| 事件表回放校验（按键 + 鼠标状态反解回音高） | 与目标音高逐一致，无重叠按下、无卡键、无超短按住 |
-| 真实注入回环（`--loopback`） | 8 个音位键 + 3 个鼠标键按下/松开全部读回成功；组合键（右键+逗号）同时按下/松开正常 |
-| 真实排程时差 | 计划 0 / 200 / 400 ms，实测 1.2 / 201.6 / 403.9 ms |
-| GUI 端到端 | 载入 MIDI → 播放 → 正常结束；播放期间采样到真实按键与鼠标修饰键注入；停止后无残留按键 |
-| 真实曲目演练 | Sweet Child O Mine：4713 音 → 排入 1193、演奏 346 s（修正「长音阻塞」前为 846 s） |
-| 真实曲目事件表校验 | 4 首曲子（春日影 / Merry Christmas / Free Bird / Sweet Child）按键反解全部对得上，无重叠按下、无卡键、无超短按住 |
-
----
-
-## 八、代码结构
-
-```
-DFHarmonicaBot/
-  Harmonica/HarmonicaKey.cs       键位/修饰键枚举
-  Harmonica/HarmonicaKeyMap.cs    38 半音 ↔ (音位键 + 鼠标修饰键) 映射与候选按法枚举
-  Harmonica/HarmonicaOptimizer.cs 指法动态规划 + 自动移调（与参考实现同代价模型）
-  Harmonica/HarmonicaPlayer.cs    排程（mono 抢占、提前量、最短按住）+ 实时演奏引擎
-  Harmonica/PlayerSettings.cs     演奏参数
-  Input/NativeInput.cs            SendInput：键盘走扫描码、鼠标三键、ReleaseAll、状态读回
-  Services/SongLibrary.cs         DryWetMidi 解析：音轨、时长、音符（毫秒）
-  Services/FocusGuard.cs          前台窗口进程检查
-  Services/HotkeyManager.cs       全局热键 F6/F7/F8（RegisterHotKey，无钩子）
-  Services/KeyTestMonitor.cs      键位自测面板的数据源
-  Services/SettingsStore.cs       %LOCALAPPDATA%\DFHarmonicaBot\settings.ini
-  SelfTest.cs                     --keys / --selftest / --dryrun / --loopback / --mapnotes / --previewtest / --previewfile
-  ../tools/verify-fixtures.py     与参考实现黄金样本的逐音交叉验证脚本
-  ../tools/restore-packages.ps1   从 nuget.org 还原 packages/（仓库不提交第三方二进制）
-  ViewModels/MainViewModel.cs     界面逻辑
-  Views/MainView.xaml(.cs)        界面
+```bash
+python3 tools/verify-fixtures.py
 ```
 
-依赖（均为 MIT/宽松许可）：DryWetMidi 5.1.1（MIDI 解析与设备）、Caliburn.Micro 3.2.0（MVVM）、MaterialDesignThemes 3.2.0 + MaterialDesignColors 1.2.7（皮肤）、Costura.Fody 4.1.0 + Fody 6.2.6（打包成单文件 exe）、System.ValueTuple 4.5.0。
+---
 
-从零编译：
+## 五、从零编译与打包
 
-```powershell
-git clone <你的仓库> && cd <仓库目录>
-powershell -ExecutionPolicy Bypass -File tools\restore-packages.ps1      # 还原 packages/
-& "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" DFHarmonicaBot.sln /p:Configuration=Release
-# 产物：DFHarmonicaBot\bin\Release\DFHarmonicaBot.exe（单文件，需 .NET Framework 4.7.2+，Windows 自带）
+环境要求：[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)（跨平台编译与测试无需安装额外 NuGet 还原脚本）。
+
+```bash
+# 编译
+dotnet build DFHarmonicaBot.sln -c Release
+
+# 运行全部单元测试 + Avalonia Headless UI 测试
+dotnet test DFHarmonicaBot.sln -c Release
+
+# 发布 Windows x64 单文件便携版（框架依赖，需 .NET 8 Desktop Runtime，体积更小）
+dotnet publish src/DFHarmonicaBot.App/DFHarmonicaBot.App.csproj \
+  -c Release -r win-x64 --no-self-contained \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
+
+# 如需免安装运行时的独立单文件版（内置压缩）：
+dotnet publish src/DFHarmonicaBot.App/DFHarmonicaBot.App.csproj \
+  -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -o publish/win-x64-sc
 ```
-
-> `bin\Debug` 那份用 `app.dev.manifest`（不要求管理员），只用于自测；对外发布用 `bin\Release`。
 
 ---
 
-## 九、致谢
+## 六、代码结构
 
-* [ianespana/ShawzinBot](https://github.com/ianespana/ShawzinBot)（MIT）—— 本项目的起点：MVVM 结构、DryWetMidi 用法与「用 EventPlayed 驱动按键」的思路都来自它。
-* [Dr-hydra/Delta-Force-Harmonica](https://github.com/Dr-hydra/Delta-Force-Harmonica) —— 口琴键位与音域的独立实现，指法动态规划（代价模型/候选枚举）、输入兼容档位、45ms 和弦窗口都参考了它；`tools/verify-fixtures.py` 用的黄金样本也是它的（运行时下载，未随本仓库分发）。**注意：该仓库未声明开源许可证**，本项目只参考了其公开的算法与文档，没有复制其代码文件；若你打算长期维护，建议先与作者沟通一声。
-* [ChickenD233/harmonica-auto-player](https://github.com/ChickenD233/harmonica-auto-player) —— 时序经验（修饰键提前、最短按住、同键重触发的最小间隔按物理毫秒算）来自它的说明。**该仓库已因版权方投诉停止维护**，这也是本项目把免责声明放在最前面的原因。
+```text
+src/
+  DFHarmonicaBot.Core/              跨平台核心层（net8.0，零 UI/Win32 依赖）
+    Harmonica/                      键位表 O(1)、平铺 DP 优化器、无冲突排程器、演奏引擎
+    Input/IInputBackend.cs          输入后端抽象
+    Midi/                           宽容 MIDI 加载缓存、口琴簧片 DSP 合成器、试听接口
+    Services/                       原子 SettingsStore、异步轮转 RollingLogger、平台接口
+    Cli/SelfTestRunner.cs           --keys / --selftest / --dryrun / --mapnotes / --previewfile / --loopback
+  DFHarmonicaBot.Platform.Windows/  Windows 原生后端（SendInput 批量注入、FocusGuard、Hotkey、waveOut、DryWetMidi）
+  DFHarmonicaBot.App/               Avalonia UI 11 Studio 桌面应用与 CLI 入口
+    Controls/                       Skia 实时口琴键盘、迷你钢琴卷帘时间轴
+    Converters/                     NumericUpDown 数值转换器
+    ViewModels/MainViewModel.cs     CommunityToolkit.Mvvm 主逻辑
+    Views/MainWindow.axaml(.cs)     双栏三分页界面
+tests/
+  DFHarmonicaBot.Tests/             xUnit 单元测试 + Avalonia.Headless.XUnit UI 测试
+tools/
+  verify-fixtures.py                黄金样本逐音交叉验证脚本
+.github/workflows/build.yml         CI（Linux 测试 + 黄金样本 + Windows 单文件构建）
+```
 
-本项目的改动与新代码：输入层（扫描码 SendInput + 鼠标三键 + 安全释放）、排程器（mono 抢占、长音掐断、物理毫秒下限）、试听、指法优化移植、自动移调、键位自测面板、前台保护、全部自测与交叉验证脚本。
+---
+
+## 七、致谢
+
+* [ianespana/ShawzinBot](https://github.com/ianespana/ShawzinBot)（MIT）—— 最初版本（v1）的起点。
+* [Dr-hydra/Delta-Force-Harmonica](https://github.com/Dr-hydra/Delta-Force-Harmonica) —— 口琴键位、指法动态规划代价模型、输入兼容档位、45ms 和弦窗口参考及黄金样本来源（运行时下载，未随本仓库分发；该仓库未声明开源许可证）。
+* [ChickenD233/harmonica-auto-player](https://github.com/ChickenD233/harmonica-auto-player) —— 物理毫秒时序经验参考（已停止维护）。

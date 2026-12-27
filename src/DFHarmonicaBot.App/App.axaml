@@ -1,0 +1,84 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:DFHarmonicaBot.Converters"
+             x:Class="DFHarmonicaBot.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="TextBlock">
+      <Setter Property="FontFamily" Value="Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, Inter, sans-serif" />
+    </Style>
+    <Style Selector="Button.accent">
+      <Setter Property="Background" Value="#0D9488" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#14B8A6" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="#B91C1C" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#DC2626" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Background" Value="{DynamicResource CardSurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.section-title">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="Background" Value="{DynamicResource DangerBgBrush}" />
+    </Style>
+    <Style Selector="Border.badge.elevated">
+      <Setter Property="Background" Value="{DynamicResource OkBgBrush}" />
+    </Style>
+  </Application.Styles>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <conv:IntToDecimalConverter x:Key="IntDecimal" />
+      <conv:DoubleToDecimalConverter x:Key="DoubleDecimal" />
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#0F172A" />
+          <SolidColorBrush x:Key="CardSurfaceBrush" Color="#1E293B" />
+          <SolidColorBrush x:Key="CardBorderBrush" Color="#334155" />
+          <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#0F172A" />
+          <SolidColorBrush x:Key="MutedTextBrush" Color="#94A3B8" />
+          <SolidColorBrush x:Key="AccentTextBrush" Color="#5EEAD4" />
+          <SolidColorBrush x:Key="WarningTextBrush" Color="#FCD34D" />
+          <SolidColorBrush x:Key="DangerBgBrush" Color="#7F1D1D" />
+          <SolidColorBrush x:Key="OkBgBrush" Color="#064E3B" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="WindowSurfaceBrush" Color="#F1F5F9" />
+          <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="CardBorderBrush" Color="#CBD5E1" />
+          <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#F8FAFC" />
+          <SolidColorBrush x:Key="MutedTextBrush" Color="#475569" />
+          <SolidColorBrush x:Key="AccentTextBrush" Color="#0F766E" />
+          <SolidColorBrush x:Key="WarningTextBrush" Color="#B45309" />
+          <SolidColorBrush x:Key="DangerBgBrush" Color="#FEE2E2" />
+          <SolidColorBrush x:Key="OkBgBrush" Color="#D1FAE5" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>DFHarmonicaBot</AssemblyName>
+    <RootNamespace>DFHarmonicaBot</RootNamespace>
+    <Version>2.0.0</Version>
+    <AssemblyTitle>DF 口琴自动演奏器</AssemblyTitle>
+    <Product>DFHarmonicaBot</Product>
+    <Description>把 MIDI 文件或键盘输入转换为《三角洲行动》口琴按键与鼠标修饰键操作。</Description>
+    <Deterministic>true</Deterministic>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest Condition="'$(Configuration)' == 'Debug'">app.dev.manifest</ApplicationManifest>
+    <ApplicationManifest Condition="'$(Configuration)' != 'Debug'">app.manifest</ApplicationManifest>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile Condition="'$(SelfContained)' == 'true'">true</EnableCompressionInSingleFile>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.24" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.24" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <ProjectReference Include="..\DFHarmonicaBot.Core\DFHarmonicaBot.Core.csproj" />
+    <ProjectReference Include="..\DFHarmonicaBot.Platform.Windows\DFHarmonicaBot.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <Target Name="PruneUnusedDryWetMidiNatives" AfterTargets="ComputeResolvedFilesToPublishList" BeforeTargets="_ComputeFilesToBundle;CopyFilesToPublishDirectory" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <_PrunePublishFiles Include="@(ResolvedFileToPublish)"
+                          Condition="'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'Melanchall_DryWetMidi_Native64.dylib' Or '%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'Melanchall_DryWetMidi_Native32.dll' Or '%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+      <ResolvedFileToPublish Remove="@(_PrunePublishFiles)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,48 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore & Build
+        run: dotnet build DFHarmonicaBot.sln -c Release
+      - name: Run Unit & Headless UI Tests
+        run: dotnet test DFHarmonicaBot.sln -c Release --no-build --verbosity normal
+      - name: CLI Self-Test
+        run: |
+          dotnet run --project src/DFHarmonicaBot.App -c Release --no-build -- --keys
+          dotnet run --project src/DFHarmonicaBot.App -c Release --no-build -- --selftest
+          dotnet run --project src/DFHarmonicaBot.App -c Release --no-build -- --dryrun docs/示例-音阶与半音.mid
+      - name: Golden Fixtures Cross-Validation
+        run: python3 tools/verify-fixtures.py
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build Debug & Release
+        run: |
+          dotnet build DFHarmonicaBot.sln -c Debug
+          dotnet build DFHarmonicaBot.sln -c Release
+      - name: Run Tests
+        run: dotnet test DFHarmonicaBot.sln -c Release --no-build --verbosity normal
+      - name: Publish Single-File Win-x64
+        run: dotnet publish src/DFHarmonicaBot.App/DFHarmonicaBot.App.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/win-x64
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DFHarmonicaBot-win-x64
+          path: publish/win-x64/DFHarmonicaBot.exe

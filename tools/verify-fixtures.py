@@ -36,12 +36,18 @@ def find_exe(explicit):
     if explicit:
         return explicit
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for rel in (r"DFHarmonicaBot\bin\Debug\DFHarmonicaBot.exe",
-                r"DFHarmonicaBot\bin\Release\DFHarmonicaBot.exe"):
+    candidates = (
+        os.path.join("src", "DFHarmonicaBot.App", "bin", "Release", "net8.0", "DFHarmonicaBot.exe"),
+        os.path.join("src", "DFHarmonicaBot.App", "bin", "Release", "net8.0", "DFHarmonicaBot"),
+        os.path.join("src", "DFHarmonicaBot.App", "bin", "Debug", "net8.0", "DFHarmonicaBot.exe"),
+        os.path.join("src", "DFHarmonicaBot.App", "bin", "Debug", "net8.0", "DFHarmonicaBot"),
+        os.path.join("publish", "win-x64", "DFHarmonicaBot.exe"),
+    )
+    for rel in candidates:
         path = os.path.join(root, rel)
         if os.path.exists(path):
             return path
-    sys.exit("找不到 DFHarmonicaBot.exe，请先用 MSBuild 编译（Release 版要管理员，建议用 Debug 版跑本脚本）。")
+    sys.exit("找不到 DFHarmonicaBot 可执行文件，请先运行 dotnet build DFHarmonicaBot.sln -c Release。")
 
 
 def load_fixture(name, cache_dir, offline_dir):

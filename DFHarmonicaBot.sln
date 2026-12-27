@@ -2,7 +2,17 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DFHarmonicaBot", "DFHarmonicaBot\DFHarmonicaBot.csproj", "{7C4B2E51-6A3D-4F0B-9E52-1D8A5C7B3F04}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8F3A1D2B-4C5E-4A9F-B1C2-3D4E5F6A7B80}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{9A4B2E3C-5D6F-4B0A-C2D3-4E5F6A7B8C91}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DFHarmonicaBot.Core", "src\DFHarmonicaBot.Core\DFHarmonicaBot.Core.csproj", "{A1B2C3D4-E5F6-4701-89AB-CDEF01234501}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DFHarmonicaBot.Platform.Windows", "src\DFHarmonicaBot.Platform.Windows\DFHarmonicaBot.Platform.Windows.csproj", "{A1B2C3D4-E5F6-4702-89AB-CDEF01234502}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DFHarmonicaBot.App", "src\DFHarmonicaBot.App\DFHarmonicaBot.App.csproj", "{A1B2C3D4-E5F6-4703-89AB-CDEF01234503}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DFHarmonicaBot.Tests", "tests\DFHarmonicaBot.Tests\DFHarmonicaBot.Tests.csproj", "{A1B2C3D4-E5F6-4704-89AB-CDEF01234504}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -10,10 +20,28 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{7C4B2E51-6A3D-4F0B-9E52-1D8A5C7B3F04}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{7C4B2E51-6A3D-4F0B-9E52-1D8A5C7B3F04}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{7C4B2E51-6A3D-4F0B-9E52-1D8A5C7B3F04}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{7C4B2E51-6A3D-4F0B-9E52-1D8A5C7B3F04}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-4701-89AB-CDEF01234501}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4701-89AB-CDEF01234501}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4701-89AB-CDEF01234501}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4701-89AB-CDEF01234501}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-4702-89AB-CDEF01234502}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4702-89AB-CDEF01234502}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4702-89AB-CDEF01234502}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4702-89AB-CDEF01234502}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-4703-89AB-CDEF01234503}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4703-89AB-CDEF01234503}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4703-89AB-CDEF01234503}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4703-89AB-CDEF01234503}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-E5F6-4704-89AB-CDEF01234504}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-E5F6-4704-89AB-CDEF01234504}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-E5F6-4704-89AB-CDEF01234504}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-E5F6-4704-89AB-CDEF01234504}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A1B2C3D4-E5F6-4701-89AB-CDEF01234501} = {8F3A1D2B-4C5E-4A9F-B1C2-3D4E5F6A7B80}
+		{A1B2C3D4-E5F6-4702-89AB-CDEF01234502} = {8F3A1D2B-4C5E-4A9F-B1C2-3D4E5F6A7B80}
+		{A1B2C3D4-E5F6-4703-89AB-CDEF01234503} = {8F3A1D2B-4C5E-4A9F-B1C2-3D4E5F6A7B80}
+		{A1B2C3D4-E5F6-4704-89AB-CDEF01234504} = {9A4B2E3C-5D6F-4B0A-C2D3-4E5F6A7B8C91}
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

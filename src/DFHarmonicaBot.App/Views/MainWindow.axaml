@@ -1,0 +1,304 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:DFHarmonicaBot.ViewModels"
+        xmlns:ctrl="using:DFHarmonicaBot.Controls"
+        x:Class="DFHarmonicaBot.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="DF 口琴自动演奏器"
+        Width="960" Height="660"
+        MinWidth="800" MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True"
+        Background="{DynamicResource WindowSurfaceBrush}">
+
+  <Grid RowDefinitions="Auto,*" Margin="14" RowSpacing="12">
+
+    <!-- 顶栏状态条 -->
+    <Border Grid.Row="0" Classes="card" Padding="14,10">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="DF 口琴自动演奏器" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+          <Border Background="{DynamicResource SubtleSurfaceBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding VersionString}" Classes="muted" FontSize="11" />
+          </Border>
+          <Border Classes="badge" Classes.elevated="{Binding IsElevated}" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ElevationText}" FontSize="11" FontWeight="SemiBold" />
+          </Border>
+        </StackPanel>
+
+        <TextBlock Grid.Column="1" Text="{Binding ForegroundBadge}" Classes="muted"
+                   VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" />
+
+        <Button Grid.Column="2" Content="{Binding ThemeButtonText}" Command="{Binding ToggleThemeCommand}"
+                Padding="10,4" ToolTip.Tip="切换深色/浅色主题" />
+      </Grid>
+    </Border>
+
+    <!-- 主内容双栏 -->
+    <Grid Grid.Row="1" ColumnDefinitions="1.15*,0.95*" ColumnSpacing="12">
+
+      <!-- 左栏：演奏台 -->
+      <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+
+        <!-- 曲目与走带 -->
+        <Border Grid.Row="0" Classes="card">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <StackPanel Grid.Column="0" Spacing="2">
+                <TextBlock Text="{Binding SongName}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource MutedTextBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="打开 MIDI…" Click="OnOpenFileClick" Classes="accent" Padding="12,6" />
+              <Button Grid.Column="2" Content="最近" Padding="10,6" Click="OnRecentMenuClick" ToolTip.Tip="打开最近播放的 MIDI" />
+            </Grid>
+
+            <!-- Skia 迷你钢琴卷帘时间轴 -->
+            <ctrl:NoteTimelineControl x:Name="TimelineControl"
+                                      Height="60"
+                                      Notes="{Binding TimelineNotes}"
+                                      TotalDurationMs="{Binding TimelineDurationMs}"
+                                      PlayheadMs="{Binding TimelinePlayheadMs}"
+                                      BaseNote="{Binding BaseNote}" />
+
+            <!-- 进度条 -->
+            <Grid ColumnDefinitions="48,*,48" ColumnSpacing="8">
+              <TextBlock Grid.Column="0" Text="{Binding CurrentTime}" VerticalAlignment="Center" FontSize="12" />
+              <Slider Grid.Column="1" x:Name="SongProgressSlider"
+                      Minimum="0" Maximum="{Binding MaximumTime}"
+                      Value="{Binding SongSlider, Mode=TwoWay}"
+                      VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding TotalTime}" VerticalAlignment="Center"
+                         HorizontalAlignment="Right" FontSize="12" />
+            </Grid>
+
+            <!-- 走带按钮 -->
+            <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" ItemSpacing="6">
+              <Button Content="⏮" Command="{Binding RewindCommand}" Width="40" ToolTip.Tip="回到开头（F8）" />
+              <Button Content="-5s" Command="{Binding StepBackCommand}" Width="48" ToolTip.Tip="后退 5 秒" />
+              <Button Command="{Binding PlayPauseCommand}" Classes="accent" MinWidth="92" ToolTip.Tip="开始/暂停/继续（F6）">
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                  <TextBlock Text="{Binding PlayPauseIcon}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding PlayPauseText}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Content="■ 停止" Command="{Binding StopCommand}" Classes="danger" MinWidth="78" ToolTip.Tip="紧急停止并松开全部按键（F7）" />
+              <Button Content="+5s" Command="{Binding StepForwardCommand}" Width="48" ToolTip.Tip="前进 5 秒" />
+              <Button Content="{Binding PreviewButtonText}" Command="{Binding PreviewToggleCommand}" MinWidth="78"
+                      ToolTip.Tip="试听实际会按出去的旋律（只出声，不发送任何按键）" />
+            </WrapPanel>
+
+            <!-- 速度控制 -->
+            <Grid ColumnDefinitions="Auto,*,50,Auto" ColumnSpacing="8">
+              <TextBlock Grid.Column="0" Text="速度" VerticalAlignment="Center" Classes="muted" />
+              <Slider Grid.Column="1" Minimum="0.25" Maximum="2.5" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                      Value="{Binding Speed, Mode=TwoWay}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding SpeedText}" VerticalAlignment="Center"
+                         HorizontalAlignment="Right" FontWeight="SemiBold" />
+              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4">
+                <Button Content="0.75x" Command="{Binding SetQuickSpeedCommand}" CommandParameter="0.75" Padding="6,2" FontSize="11" />
+                <Button Content="1.0x" Command="{Binding SetQuickSpeedCommand}" CommandParameter="1.0" Padding="6,2" FontSize="11" />
+                <Button Content="1.25x" Command="{Binding SetQuickSpeedCommand}" CommandParameter="1.25" Padding="6,2" FontSize="11" />
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Text="{Binding LastNoteText}" Foreground="{DynamicResource AccentTextBrush}"
+                       FontSize="12.5" TextTrimming="CharacterEllipsis" MinHeight="18" />
+          </StackPanel>
+        </Border>
+
+        <!-- Skia 口琴实时键盘 -->
+        <Border Grid.Row="1" Classes="card">
+          <StackPanel Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="实时指法与试吹键盘（点击修饰键可锁定，点击音位键试吹）" Classes="muted" />
+            </Grid>
+            <ctrl:HarmonicaKeyboardControl x:Name="KeyboardControl"
+                                           Height="112"
+                                           ActiveKey="{Binding ActiveKey}"
+                                           ActiveModifiers="{Binding ActiveModifiers}"
+                                           InvertOctaveButtons="{Binding InvertOctaveButtons}" />
+          </StackPanel>
+        </Border>
+
+        <!-- 音轨与统计 -->
+        <Border Grid.Row="2" Classes="card">
+          <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+              <TextBlock Text="音轨（★ 为推荐主旋律轨）" Classes="section-title" VerticalAlignment="Center" />
+              <CheckBox Grid.Column="1" Content="过滤 Ch.9 鼓组" IsChecked="{Binding FilterPercussionChannel}" FontSize="12" />
+            </Grid>
+            <Border Grid.Row="1" Background="{DynamicResource SubtleSurfaceBrush}" CornerRadius="6" Padding="6">
+              <ScrollViewer>
+                <ItemsControl ItemsSource="{Binding MidiTracks}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MidiTrackItem">
+                      <CheckBox Content="{Binding DisplayName}"
+                                IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                IsEnabled="{Binding HasNotes}"
+                                Margin="2,1" FontSize="12.5" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
+            <TextBlock Grid.Row="2" Text="{Binding StatsText}" Classes="muted" TextWrapping="Wrap" />
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- 右栏：三分页参数区 -->
+      <Border Grid.Column="1" Classes="card" Padding="8">
+        <TabControl>
+
+          <!-- Tab 1: 演奏设置 -->
+          <TabItem Header="演奏设置">
+            <ScrollViewer Padding="4,8,8,4">
+              <StackPanel Spacing="12">
+                <TextBlock Text="音高与和弦" Classes="section-title" />
+                <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="中音 do" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="0" Grid.Column="1" Minimum="0" Maximum="127" Increment="1" FormatString="0"
+                                 Value="{Binding BaseNote, Mode=TwoWay, Converter={StaticResource IntDecimal}}" />
+                  <TextBlock Grid.Row="0" Grid.Column="2" Text="移调" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="0" Grid.Column="3" Minimum="-48" Maximum="48" Increment="1" FormatString="0"
+                                 Value="{Binding Transpose, Mode=TwoWay, Converter={StaticResource IntDecimal}}" />
+
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="和弦处理" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding ChordModeOptions}"
+                            SelectedIndex="{Binding SelectedChordModeIndex, Mode=TwoWay}" />
+
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="和弦窗口" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="200" Increment="5" FormatString="0.#"
+                                 Value="{Binding ChordWindowMs, Mode=TwoWay, Converter={StaticResource DoubleDecimal}}" />
+                  <Button Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" Content="自动移调"
+                          Command="{Binding AutoTransposeCommand}" HorizontalAlignment="Stretch"
+                          Classes="accent" ToolTip.Tip="最小化超音域/折叠音并优化指法代价" />
+
+                  <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="4"
+                            Content="超出音域的音按八度折叠（关闭则丢弃）"
+                            IsChecked="{Binding FoldOctaves}" />
+                </Grid>
+
+                <Separator />
+
+                <TextBlock Text="按键时序（物理毫秒，不随速度压缩）" Classes="section-title" />
+                <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="兼容档位" VerticalAlignment="Center" />
+                  <ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding TimingTierOptions}"
+                            SelectedIndex="{Binding SelectedTimingTierIndex, Mode=TwoWay}" />
+
+                  <TextBlock Grid.Row="1" Grid.Column="0" Text="修饰提前" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="200" Increment="5" FormatString="0"
+                                 Value="{Binding LeadMs, Mode=TwoWay, Converter={StaticResource IntDecimal}}" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="最短按住" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="1" Grid.Column="3" Minimum="5" Maximum="1000" Increment="5" FormatString="0"
+                                 Value="{Binding MinHoldMs, Mode=TwoWay, Converter={StaticResource IntDecimal}}" />
+
+                  <TextBlock Grid.Row="2" Grid.Column="0" Text="事件间隔" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="1" Minimum="5" Maximum="200" Increment="5" FormatString="0"
+                                 Value="{Binding GapMs, Mode=TwoWay, Converter={StaticResource IntDecimal}}" />
+                  <TextBlock Grid.Row="2" Grid.Column="2" Text="倒计时(s)" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="3" Minimum="0" Maximum="30" Increment="1" FormatString="0"
+                                 Value="{Binding CountdownSeconds, Mode=TwoWay, Converter={StaticResource IntDecimal}}" />
+                </Grid>
+
+                <Separator />
+
+                <TextBlock Text="鼠标方向、前台保护与试听" Classes="section-title" />
+                <CheckBox Content="反转鼠标：左键=升八度、右键=降八度" IsChecked="{Binding InvertOctaveButtons}" />
+                <CheckBox Content="仅在游戏窗口处于前台时发送按键（推荐）" IsChecked="{Binding FocusGuardEnabled}" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <TextBlock Grid.Column="0" Text="进程关键字" VerticalAlignment="Center" />
+                  <TextBox Grid.Column="1" Text="{Binding FocusKeyword, Mode=TwoWay}" />
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                  <TextBlock Grid.Column="0" Text="试听音源" VerticalAlignment="Center" />
+                  <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding PreviewEngineOptions}"
+                            SelectedIndex="{Binding SelectedPreviewEngineIndex, Mode=TwoWay}" />
+                </Grid>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- Tab 2: MIDI 键盘与键位自测 -->
+          <TabItem Header="MIDI &amp; 自测">
+            <ScrollViewer Padding="4,8,8,4">
+              <StackPanel Spacing="12">
+                <TextBlock Text="MIDI 输入设备实时演奏（受前台保护约束）" Classes="section-title" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <ComboBox Grid.Column="0" HorizontalAlignment="Stretch"
+                            ItemsSource="{Binding MidiInputNames}"
+                            SelectedItem="{Binding SelectedMidiInput, Mode=TwoWay}" />
+                  <Button Grid.Column="1" Content="刷新" Command="{Binding RefreshDevicesCommand}" Padding="12,5" />
+                </Grid>
+
+                <Separator />
+
+                <TextBlock Text="键位自测" Classes="section-title" />
+                <CheckBox Content="开启键位自测（实时读取当前按住的键与鼠标）" IsChecked="{Binding TestPanelVisible}" />
+                <Border Background="{DynamicResource SubtleSurfaceBrush}" CornerRadius="6" Padding="10">
+                  <TextBlock Text="{Binding TestText}" Foreground="{DynamicResource WarningTextBrush}" TextWrapping="Wrap" />
+                </Border>
+
+                <TextBlock Text="38 半音完整指法表（低音 do → 高高音 #do）" Classes="section-title" />
+                <TextBox Text="{Binding KeyTableText, Mode=OneWay}"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         FontFamily="Consolas, Cascadia Mono, monospace"
+                         FontSize="12"
+                         Height="280" />
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- Tab 3: 日志、导出与热键 -->
+          <TabItem Header="日志 &amp; 热键">
+            <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10" Margin="4,8,4,4">
+              <StackPanel Grid.Row="0" Spacing="6">
+                <TextBlock Text="全局热键（可自定义并立即生效）" Classes="section-title" />
+                <Grid ColumnDefinitions="Auto,*,Auto,*,Auto,*" ColumnSpacing="6">
+                  <TextBlock Grid.Column="0" Text="播/停" VerticalAlignment="Center" FontSize="12" />
+                  <TextBox Grid.Column="1" Text="{Binding HotkeyPlayPause, Mode=TwoWay}" />
+                  <TextBlock Grid.Column="2" Text="急停" VerticalAlignment="Center" FontSize="12" />
+                  <TextBox Grid.Column="3" Text="{Binding HotkeyStop, Mode=TwoWay}" />
+                  <TextBlock Grid.Column="4" Text="回首" VerticalAlignment="Center" FontSize="12" />
+                  <TextBox Grid.Column="5" Text="{Binding HotkeyRewind, Mode=TwoWay}" />
+                </Grid>
+                <Button Content="应用热键" Command="{Binding ApplyHotkeysCommand}" HorizontalAlignment="Left" Padding="12,4" />
+                <ItemsControl ItemsSource="{Binding HotkeyStatusItems}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" Classes="muted" FontSize="11.5" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <TextBox Grid.Row="1" x:Name="LogTextBox"
+                       Text="{Binding LogText, Mode=OneWay}"
+                       IsReadOnly="True"
+                       AcceptsReturn="True"
+                       TextWrapping="NoWrap"
+                       FontFamily="Consolas, Cascadia Mono, monospace"
+                       FontSize="11.5"
+                       PropertyChanged="OnLogTextPropertyChanged" />
+
+              <WrapPanel Grid.Row="2">
+                <Button Content="导出按键 CSV" Margin="0,2,6,2" Click="OnExportCsvClick" />
+                <Button Content="导出试听 MIDI" Margin="0,2,6,2" Click="OnExportMidiClick" />
+                <Button Content="清空日志" Margin="0,2,6,2" Command="{Binding ClearLogCommand}" />
+                <Button Content="打开设置目录" Margin="0,2,6,2" Click="OnOpenDataFolderClick" />
+              </WrapPanel>
+
+              <TextBlock Grid.Row="3" Classes="muted" TextWrapping="Wrap"
+                         Text="提示：游戏请使用窗口化/无边框窗口化，输入法切英文；仅在练习场/离线场景使用。" />
+            </Grid>
+          </TabItem>
+        </TabControl>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
